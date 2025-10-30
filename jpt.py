@@ -10,27 +10,26 @@ import time
 from urllib.parse import quote
 
 # =============================
-# 🔑 Токены (добавь свои через Railway Variables)
+# 🔑 Токены — берутся из Railway Variables
 # =============================
 BOT_TOKEN = os.getenv("8423562795:AAEucyAssbf--3Kv-y9fTP_ho9xN6Daqzyw")
 OPENAI_API_KEY = os.getenv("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")
 
 # Проверка токенов
 if not BOT_TOKEN or not OPENAI_API_KEY:
-    raise ValueError("❌ BOT_TOKEN или OPENAI_API_KEY не установлены в переменных окружения Railway!")
+    raise ValueError("8423562795:AAEucyAssbf--3Kv-y9fTP_ho9xN6Daqzyw")
 
 # =============================
-# 📂 Файл для хранения пользователей
+# 📂 Работа с пользователями
 # =============================
 USERS_FILE = "users.json"
 
-# Загружаем пользователей
 if os.path.exists(USERS_FILE):
-    with open(USERS_FILE, "r") as f:
-        try:
+    try:
+        with open(USERS_FILE, "r") as f:
             users = set(json.load(f))
-        except json.JSONDecodeError:
-            users = set()
+    except:
+        users = set()
 else:
     users = set()
 
@@ -44,19 +43,17 @@ def save_users():
 bot = telebot.TeleBot(BOT_TOKEN)
 client = OpenAI(api_key=OPENAI_API_KEY)
 
+print("✅ ALTRON запущен и готов к работе!")
+
 # =============================
-# 🧠 GPT ответ
+# 🧠 GPT функция
 # =============================
 def ask_gpt(prompt: str) -> str:
     try:
-        system_prompt = (
-            "Ты — дружелюбный помощник по имени ALTRON. "
-            "Отвечай естественно, коротко и понятно. Без фраз 'как ИИ-модель'."
-        )
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "system", "content": system_prompt},
+                {"role": "system", "content": "Ты дружелюбный помощник по имени ALTRON."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.8
@@ -66,82 +63,69 @@ def ask_gpt(prompt: str) -> str:
         return f"⚠️ Ошибка GPT: {e}"
 
 # =============================
-# 🌦 Погода
+# 🌤 Погода
 # =============================
-def get_weather_auto(message_text):
+def get_weather_auto(text):
     try:
-        parts = message_text.lower().split("погода")
-        city = parts[1].strip() if len(parts) > 1 and parts[1].strip() else "Andijan"
-        url = f"https://wttr.in/{quote(city)}?format=3"
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"})
-        if res.status_code == 200 and "Unknown location" not in res.text:
-            return f"📍 Погода для {city.title()}: {res.text}"
-        else:
-            return f"⚠️ Не удалось получить погоду для города {city}"
+        parts = text.lower().split("погода")
+        city = parts[1].strip() if len(parts) > 1 else "Andijan"
+        res = requests.get(f"https://wttr.in/{quote(city)}?format=3", headers={"User-Agent": "Mozilla/5.0"})
+        if "Unknown" not in res.text:
+            return f"📍 Погода в {city.title()}: {res.text}"
+        return f"⚠️ Город не найден: {city}"
     except Exception as e:
         return f"⚠️ Ошибка погоды: {e}"
 
 # =============================
-# 🎬 YouTube поиск
+# 🎬 Поиск YouTube
 # =============================
 def search_youtube(query):
     try:
-        query = query.replace(" ", "+")
-        res = requests.get(f"https://www.youtube.com/results?search_query={query}",
+        res = requests.get(f"https://www.youtube.com/results?search_query={query.replace(' ', '+')}",
                            headers={"User-Agent": "Mozilla/5.0"}).text
         match = re.search(r"\/watch\?v=(\S{11})", res)
         if match:
             return f"🎬 https://www.youtube.com/watch?v={match.group(1)}"
         return "⚠️ Видео не найдено."
     except Exception as e:
-        return f"⚠️ Ошибка поиска: {e}"
+        return f"⚠️ Ошибка YouTube: {e}"
 
 # =============================
 # 🔍 Google поиск
 # =============================
 def search_google(query):
     try:
-        query = query.replace(" ", "+")
-        url = f"https://www.google.com/search?q={query}"
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"})
+        res = requests.get(f"https://www.google.com/search?q={query.replace(' ', '+')}",
+                           headers={"User-Agent": "Mozilla/5.0"})
         soup = BeautifulSoup(res.text, "html.parser")
         result = soup.find("div", class_="BNeawe vvjwJb AP7Wnd")
-        if result:
-            return f"🔎 {result.text}\nСсылка: {url}"
-        else:
-            return "⚠️ Ничего не найдено."
+        return f"🔎 {result.text}\nhttps://www.google.com/search?q={query}" if result else "⚠️ Ничего не найдено."
     except Exception as e:
-        return f"⚠️ Ошибка поиска: {e}"
+        return f"⚠️ Ошибка Google: {e}"
 
 # =============================
 # 📩 Команды
 # =============================
 @bot.message_handler(commands=['start'])
 def start_message(message):
-    user_id = message.chat.id
-    welcome_text = (
-        "👋 Привет! Я ALTRON GPT — твой умный помощник 🤖\n\n"
+    text = (
+        "👋 Привет! Я ALTRON GPT 🤖\n\n"
         "🧠 Общайся со мной как с человеком\n"
-        "🌤 Напиши: погода Андижан\n"
-        "🎬 Напиши: youtube коты\n"
-        "🔍 Напиши: найди что такое ИИ\n\n"
+        "🌤 Погода — 'погода Андижан'\n"
+        "🎬 YouTube — 'youtube коты'\n"
+        "🔍 Поиск — 'найди GPT'\n\n"
         "Попробуй прямо сейчас!"
     )
+    bot.send_message(message.chat.id, text)
 
-    if os.path.exists("KUAF_GPT_logo.jpg"):
-        with open("KUAF_GPT_logo.jpg", "rb") as photo:
-            bot.send_photo(user_id, photo, caption=welcome_text)
-    else:
-        bot.send_message(user_id, welcome_text)
-
-@bot.message_handler(commands=["stats"])
+@bot.message_handler(commands=['stats'])
 def show_stats(message):
     bot.send_message(message.chat.id, f"👥 Пользователей: {len(users)}")
 
 # =============================
-# 💬 Обработка сообщений
+# 💬 Обработка всех сообщений
 # =============================
-@bot.message_handler(func=lambda message: True)
+@bot.message_handler(func=lambda m: True)
 def handle_message(message):
     users.add(message.chat.id)
     save_users()
@@ -151,9 +135,11 @@ def handle_message(message):
     if "погода" in text.lower():
         bot.reply_to(message, get_weather_auto(text))
     elif text.lower().startswith(("youtube", "ютуб")):
-        bot.reply_to(message, search_youtube(text))
+        query = text.split(" ", 1)[1] if " " in text else ""
+        bot.reply_to(message, search_youtube(query))
     elif text.lower().startswith(("найди", "search")):
-        bot.reply_to(message, search_google(text))
+        query = text.split(" ", 1)[1] if " " in text else ""
+        bot.reply_to(message, search_google(query))
     else:
         bot.reply_to(message, ask_gpt(text))
 
